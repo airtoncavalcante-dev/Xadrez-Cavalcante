@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xadrez Cavalcante</title>
+<meta name="theme-color" content="#769656">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Xadrez">
+<meta name="application-name" content="Xadrez">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<meta name="description" content="Jogue xadrez contra o robô, sem cadastro. Funciona no celular e no computador.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #312e2b; color: #f0f0f0; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; max-width: 640px; margin: 0 auto; }
+h1 { font-size: 1.4rem; margin: 0; }
+main { max-width: 640px; margin: 0 auto; padding: 0 12px 32px; }
+.hidden { display: none !important; }
+.card { background: #403d39; border-radius: 10px; padding: 16px; margin-top: 12px; }
+label { display: block; margin: 10px 0; font-size: .95rem; }
+input, select { width: 100%; padding: 11px; margin-top: 4px; border-radius: 8px; border: 1px solid #666; font-size: 1rem; background: #fff; color: #111; }
+.btn { display: inline-block; padding: 11px 18px; border: 0; border-radius: 8px; background: #6b675f; color: #fff; font-size: 1rem; cursor: pointer; margin: 6px 4px 6px 0; }
+.btn.primary { background: #7fa650; width: 100%; font-weight: 700; }
+.btn.danger { background: #a65050; }
+.btn.ghost { background: transparent; border: 1px solid #888; }
+.btn.small { padding: 6px 12px; font-size: .9rem; }
+.btn:disabled { opacity: .5; cursor: default; }
+.tabs { display: flex; gap: 8px; margin-bottom: 8px; }
+.tab { flex: 1; padding: 10px; border: 0; border-radius: 8px; background: #55524d; color: #ddd; cursor: pointer; font-size: 1rem; }
+.tab.active { background: #7fa650; color: #fff; font-weight: 700; }
+.erro { color: #ffb3b3; }
+.muted { color: #c9c4bb; }
+hr { border: 0; border-top: 1px solid #5a564f; margin: 16px 0; }
+#online-list { list-style: none; padding: 0; margin: 0; }
+#online-list li { display: flex; justify-content: space-between; align-items: center; padding: 10px 4px; border-bottom: 1px solid #5a564f; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #7fa650; margin-right: 8px; }
+.invite { background: #574f2e; border: 1px solid #a68b3a; border-radius: 8px; padding: 12px; margin: 8px 0; }
+.players { display: flex; justify-content: space-between; align-items: center; padding: 6px 2px; }
+.player { font-weight: 600; }
+.status { color: #ffd97a; font-weight: 600; text-align: right; }
+#board-wrap { position: relative; width: min(92vw, 560px); margin: 0 auto; }
+#board { --board: min(92vw, 560px); display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: var(--board); height: var(--board); aspect-ratio: 1 / 1; margin: 0 auto; border-radius: 6px; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.sq { position: relative; min-width: 0; min-height: 0; overflow: hidden; cursor: pointer; }
+.sq .piece-w, .sq .piece-b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: calc(var(--board) / 8 * 0.8); line-height: 1; pointer-events: none; }
+.sq.light { background: #EAD9B0; }
+.sq.dark { background: #769656; }
+.sq.selected { box-shadow: inset 0 0 0 4px #f6f669; }
+.sq.lastmove { box-shadow: inset 0 0 0 100px rgba(246, 246, 105, .45); }
+.sq.hint::after { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 28%; height: 28%; border-radius: 50%; background: rgba(20, 40, 20, .35); }
+.sq.hint-capture::after { content: ""; position: absolute; inset: 3%; border-radius: 50%; border: 5px solid rgba(20, 40, 20, .35); }
+.sq.check { box-shadow: inset 0 0 0 100px rgba(230, 60, 60, .55); }
+.piece-w, .piece-b { font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "Noto Sans Symbols", "DejaVu Sans", sans-serif; font-variant-emoji: text; line-height: 1; }
+.piece-w { color: #fff; -webkit-text-fill-color: #fff; -webkit-text-stroke: 2px #1a1a1a; paint-order: stroke fill; text-shadow: 1px 0 0 #1a1a1a, -1px 0 0 #1a1a1a, 0 1px 0 #1a1a1a, 0 -1px 0 #1a1a1a, 1px 1px 2px rgba(0,0,0,.7), -1px -1px 2px rgba(0,0,0,.7); }
+.piece-b { color: #111; -webkit-text-fill-color: #111; -webkit-text-stroke: 1.5px #000; paint-order: stroke fill; text-shadow: 1px 0 0 rgba(255,255,255,.45), -1px 0 0 rgba(255,255,255,.45), 0 1px 0 rgba(255,255,255,.45), 0 -1px 0 rgba(255,255,255,.45), 0 2px 3px rgba(0,0,0,.45); }
+footer { text-align: center; color: #c9c4bb; font-size: .9rem; padding: 4px 16px 28px; }
+.coord { position: absolute; font-size: max(10px, calc(var(--board) / 8 * 0.22)); font-weight: 700; pointer-events: none; }
+.coord.file { right: 3px; bottom: 2px; }
+.coord.rank { left: 3px; top: 2px; }
+.sq.light .coord { color: #5d7a44; }
+.sq.dark .coord { color: #EAD9B0; }
+#promo { position: absolute; inset: 0; background: rgba(0,0,0,.65); display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 6px; }
+#promo-pieces button { font-size: 52px; background: #EAD9B0; border: 0; border-radius: 8px; margin: 4px; padding: 6px 14px; cursor: pointer; }
+#moves { max-height: 120px; overflow-y: auto; font-size: .95rem; line-height: 1.7; }
+#moves span { margin-right: 10px; white-space: nowrap; }
+.actions { margin-top: 10px; }
+
+/* --- versão offline (só robô) --- */
+header { justify-content: center; text-align: center; }
+.subtitle { text-align: center; color: #c9c4bb; margin: 0 0 4px; font-size: .95rem; }
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.controls label { margin: 0; }
+.controls select { min-height: 48px; font-size: 1rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions .btn { flex: 1 1 30%; min-height: 52px; font-size: 1.05rem; margin: 0; }
+#btn-new { background: #7fa650; font-weight: 700; }
+.sq { -webkit-tap-highlight-color: transparent; }
+@media (max-width: 420px) { .controls { grid-template-columns: 1fr 1fr; } h1 { font-size: 1.25rem; } }
+
+/* --- instalação do aplicativo --- */
+.install-wrap { text-align: center; margin: 8px auto 2px; padding: 0 12px; }
+#btn-install { border: 0; border-radius: 999px; background: #7fa650; color: #fff; font-size: 1rem; font-weight: 800; padding: 11px 22px; cursor: pointer; box-shadow: 0 3px 12px rgba(0,0,0,.28); }
+#btn-install:hover, #btn-install:focus-visible { background: #8fbb5c; outline: 3px solid rgba(246,246,105,.55); outline-offset: 2px; }
+.install-note { color: #c9c4bb; font-size: .88rem; margin: 6px 0 0; }
+#install-modal { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.68); display: flex; align-items: center; justify-content: center; padding: 18px; }
+#install-modal.hidden { display: none !important; }
+.install-card { width: min(100%, 460px); max-height: calc(100vh - 36px); overflow: auto; background: #403d39; color: #f4f1ea; border-radius: 16px; padding: 22px; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+.install-card h2 { margin: 0 34px 8px 0; font-size: 1.3rem; }
+.install-card p { line-height: 1.45; }
+.install-card ol { line-height: 1.55; padding-left: 24px; }
+.install-card li { margin: 9px 0; }
+.install-browser { display: inline-block; background: #312e2b; border: 1px solid #6b675f; border-radius: 999px; padding: 4px 10px; font-weight: 700; }
+#install-close { float: right; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #55524d; color: #fff; font-size: 1.25rem; cursor: pointer; }
+#install-ok { width: 100%; margin-top: 12px; }
+.share-icon { display: inline-flex; vertical-align: -3px; width: 20px; height: 20px; align-items: center; justify-content: center; border: 1.7px solid currentColor; border-radius: 4px; font-weight: 800; line-height: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>&#9822; Xadrez Cavalcante</h1>
+</header>
+<p class="subtitle">Você contra o robô — sem login, é só jogar.</p>
+
+
+<div class="install-wrap" id="install-wrap">
+  <button id="btn-install" type="button">&#11015; Instalar Xadrez</button>
+  <p class="install-note" id="install-note">Crie um atalho para abrir o jogo como aplicativo.</p>
+</div>
+<div id="install-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="install-title">
+  <div class="install-card">
+    <button id="install-close" type="button" aria-label="Fechar">&times;</button>
+    <h2 id="install-title">Instalar o Xadrez</h2>
+    <p><span class="install-browser" id="install-browser"></span></p>
+    <div id="install-steps"></div>
+    <button id="install-ok" class="btn primary" type="button">Entendi</button>
+  </div>
+</div>
+
+<main>
+  <section id="game">
+    <div class="players">
+      <div id="player-top" class="player"></div>
+      <div id="status" class="status" role="status"></div>
+    </div>
+    <div id="board-wrap">
+      <div id="board" aria-label="Tabuleiro de xadrez"></div>
+      <div id="promo" class="hidden">
+        <p>Promover para:</p>
+        <div id="promo-pieces"></div>
+      </div>
+    </div>
+    <div class="players">
+      <div id="player-bottom" class="player"></div>
+    </div>
+
+    <div class="card controls">
+      <label>Nível do robô
+        <select id="bot-level">
+          <option value="1">Fácil</option>
+          <option value="2" selected>Médio</option>
+          <option value="3">Difícil</option>
+        </select>
+      </label>
+      <label>Você joga de
+        <select id="bot-color">
+          <option value="w" selected>Brancas</option>
+          <option value="b">Pretas</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="actions">
+      <button id="btn-new" class="btn" type="button">Novo jogo</button>
+      <button id="btn-undo" class="btn" type="button">Desfazer</button>
+      <button id="btn-resign" class="btn danger" type="button">Desistir</button>
+    </div>
+
+    <div id="moves" class="card" aria-label="Histórico de lances"></div>
+  </section>
+</main>
+<footer>&copy; Todos os direitos reservados &mdash; 77 Digital</footer>
+
+<script>
+// Motor de xadrez proprio (regras completas) - usado no navegador (dicas + robo).
+// A validacao oficial das partidas online e feita no servidor (chess.php, mesma logica).
+(function (global) {
+  'use strict';
+  var START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  function sq(f, r) { return r * 8 + f; } // r:0 = fileira 8 (topo), r:7 = fileira 1
+  function fileOf(i) { return i % 8; }
+  function rankOf(i) { return Math.floor(i / 8); }
+  function isWhite(p) { return p && p === p.toUpperCase(); }
+  function colorOf(p) { return isWhite(p) ? 'w' : 'b'; }
+  function opp(c) { return c === 'w' ? 'b' : 'w'; }
+  function name(i) { return 'abcdefgh'[fileOf(i)] + (8 - rankOf(i)); }
+  function parseSq(s) { return sq(s.charCodeAt(0) - 97, 8 - parseInt(s[1], 10)); }
+
+  function parseFEN(fen) {
+    var parts = fen.split(' ');
+    var board = new Array(64).fill(null);
+    var rows = parts[0].split('/');
+    for (var r = 0; r < 8; r++) {
+      var f = 0;
+      for (var k = 0; k < rows[r].length; k++) {
+        var ch = rows[r][k];
+        if (/\d/.test(ch)) f += parseInt(ch, 10);
+        else { board[sq(f, r)] = ch; f++; }
+      }
+    }
+    return {
+      board: board,
+      turn: parts[1] || 'w',
+      castling: parts[2] === '-' ? '' : (parts[2] || ''),
+      ep: parts[3] && parts[3] !== '-' ? parseSq(parts[3]) : -1,
+      half: parseInt(parts[4] || '0', 10),
+      full: parseInt(parts[5] || '1', 10)
+    };
+  }
+  function toFEN(st) {
+    var rows = [];
+    for (var r = 0; r < 8; r++) {
+      var row = '', empty = 0;
+      for (var f = 0; f < 8; f++) {
+        var p = st.board[sq(f, r)];
+        if (!p) empty++;
+        else { if (empty) { row += empty; empty = 0; } row += p; }
+      }
+      if (empty) row += empty;
+      rows.push(row);
+    }
+    return rows.join('/') + ' ' + st.turn + ' ' + (st.castling || '-') + ' ' +
+      (st.ep >= 0 ? name(st.ep) : '-') + ' ' + st.half + ' ' + st.full;
+  }
+  function clone(st) {
+    return { board: st.board.slice(), turn: st.turn, castling: st.castling, ep: st.ep, half: st.half, full: st.full };
+  }
+  function findKing(board, color) {
+    var k = color === 'w' ? 'K' : 'k';
+    for (var i = 0; i < 64; i++) if (board[i] === k) return i;
+    return -1;
+  }
+  function attacked(board, target, by) {
+    var tf = fileOf(target), tr = rankOf(target), f, r, p, i;
+    // peoes
+    var pr = by === 'w' ? tr + 1 : tr - 1;
+    var pawn = by === 'w' ? 'P' : 'p';
+    [-1, 1].forEach(function (df) {
+      f = tf + df;
+      if (f >= 0 && f < 8 && pr >= 0 && pr < 8 && board[sq(f, pr)] === pawn) p = true;
+    });
+    if (p) return true;
+    var knight = by === 'w' ? 'N' : 'n';
+    var kd = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+    for (i = 0; i < kd.length; i++) {
+      f = tf + kd[i][0]; r = tr + kd[i][1];
+      if (f >= 0 && f < 8 && r >= 0 && r < 8 && board[sq(f, r)] === knight) return true;
+    }
+    var king = by === 'w' ? 'K' : 'k';
+    for (var df = -1; df <= 1; df++) for (var dr = -1; dr <= 1; dr++) {
+      if (!df && !dr) continue;
+      f = tf + df; r = tr + dr;
+      if (f >= 0 && f < 8 && r >= 0 && r < 8 && board[sq(f, r)] === king) return true;
+    }
+    var dirs = [
+      { d: [[1,0],[-1,0],[0,1],[0,-1]], pieces: by === 'w' ? 'RQ' : 'rq' },
+      { d: [[1,1],[1,-1],[-1,1],[-1,-1]], pieces: by === 'w' ? 'BQ' : 'bq' }
+    ];
+    for (var g = 0; g < dirs.length; g++) {
+      for (i = 0; i < dirs[g].d.length; i++) {
+        f = tf; r = tr;
+        while (true) {
+          f += dirs[g].d[i][0]; r += dirs[g].d[i][1];
+          if (f < 0 || f > 7 || r < 0 || r > 7) break;
+          p = board[sq(f, r)];
+          if (p) { if (dirs[g].pieces.indexOf(p) >= 0) return true; break; }
+        }
+      }
+    }
+    return false;
+  }
+  function inCheck(st, color) {
+    return attacked(st.board, findKing(st.board, color), opp(color));
+  }
+  function pseudoMoves(st, color) {
+    var moves = [], board = st.board;
+    function add(from, to, extra) {
+      var m = { from: from, to: to, promo: null, castle: null, ep: false, double: false };
+      if (extra) for (var k in extra) m[k] = extra[k];
+      moves.push(m);
+    }
+    for (var i = 0; i < 64; i++) {
+      var p = board[i];
+      if (!p || colorOf(p) !== color) continue;
+      var f = fileOf(i), r = rankOf(i), t = p.toUpperCase();
+      var df, dr, nf, nr, target;
+      if (t === 'P') {
+        var dir = color === 'w' ? -1 : 1;
+        var startRank = color === 'w' ? 6 : 1;
+        var promoRank = color === 'w' ? 0 : 7;
+        nr = r + dir;
+        if (nr >= 0 && nr < 8 && !board[sq(f, nr)]) {
+          if (nr === promoRank) ['q','r','b','n'].forEach(function (pr) { add(i, sq(f, nr), { promo: pr }); });
+          else add(i, sq(f, nr));
+          if (r === startRank && !board[sq(f, r + 2 * dir)]) add(i, sq(f, r + 2 * dir), { double: true });
+        }
+        [-1, 1].forEach(function (d) {
+          nf = f + d; nr = r + dir;
+          if (nf < 0 || nf > 7 || nr < 0 || nr > 7) return;
+          target = board[sq(nf, nr)];
+          if (target && colorOf(target) !== color) {
+            if (nr === promoRank) ['q','r','b','n'].forEach(function (pr) { add(i, sq(nf, nr), { promo: pr }); });
+            else add(i, sq(nf, nr));
+          } else if (!target && sq(nf, nr) === st.ep) {
+            add(i, sq(nf, nr), { ep: true });
+          }
+        });
+      } else if (t === 'N' || t === 'K') {
+        var deltas = t === 'N'
+          ? [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]
+          : [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+        deltas.forEach(function (d) {
+          nf = f + d[0]; nr = r + d[1];
+          if (nf < 0 || nf > 7 || nr < 0 || nr > 7) return;
+          target = board[sq(nf, nr)];
+          if (!target || colorOf(target) !== color) add(i, sq(nf, nr));
+        });
+        if (t === 'K') {
+          var home = color === 'w' ? 7 : 0;
+          var rights = color === 'w' ? ['K', 'Q'] : ['k', 'q'];
+          if (r === home && f === 4 && !inCheck(st, color)) {
+            // roque pequeno
+            if (st.castling.indexOf(rights[0]) >= 0 && !board[sq(5, home)] && !board[sq(6, home)] &&
+                board[sq(7, home)] === (color === 'w' ? 'R' : 'r') &&
+                !attacked(board, sq(5, home), opp(color)) && !attacked(board, sq(6, home), opp(color))) {
+              add(i, sq(6, home), { castle: 'K' });
+            }
+            // roque grande
+            if (st.castling.indexOf(rights[1]) >= 0 && !board[sq(3, home)] && !board[sq(2, home)] && !board[sq(1, home)] &&
+                board[sq(0, home)] === (color === 'w' ? 'R' : 'r') &&
+                !attacked(board, sq(3, home), opp(color)) && !attacked(board, sq(2, home), opp(color))) {
+              add(i, sq(2, home), { castle: 'Q' });
+            }
+          }
+        }
+      } else {
+        var slide = t === 'B' ? [[1,1],[1,-1],[-1,1],[-1,-1]]
+          : t === 'R' ? [[1,0],[-1,0],[0,1],[0,-1]]
+          : [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+        slide.forEach(function (d) {
+          nf = f; nr = r;
+          while (true) {
+            nf += d[0]; nr += d[1];
+            if (nf < 0 || nf > 7 || nr < 0 || nr > 7) break;
+            target = board[sq(nf, nr)];
+            if (!target) add(i, sq(nf, nr));
+            else { if (colorOf(target) !== color) add(i, sq(nf, nr)); break; }
+          }
+        });
+      }
+    }
+    return moves;
+  }
+  function applyMove(st, m) {
+    var ns = clone(st);
+    var p = ns.board[m.from];
+    var color = colorOf(p);
+    var captured = ns.board[m.to];
+    ns.half = (p.toUpperCase() === 'P' || captured || m.ep) ? 0 : ns.half + 1;
+    ns.board[m.from] = null;
+    if (m.ep) ns.board[sq(fileOf(m.to), rankOf(m.from))] = null;
+    ns.board[m.to] = m.promo ? (color === 'w' ? m.promo.toUpperCase() : m.promo) : p;
+    if (m.castle) {
+      var home = color === 'w' ? 7 : 0;
+      if (m.castle === 'K') { ns.board[sq(5, home)] = ns.board[sq(7, home)]; ns.board[sq(7, home)] = null; }
+      else { ns.board[sq(3, home)] = ns.board[sq(0, home)]; ns.board[sq(0, home)] = null; }
+    }
+    var cast = ns.castling;
+    if (p === 'K') cast = cast.replace('K', '').replace('Q', '');
+    if (p === 'k') cast = cast.replace('k', '').replace('q', '');
+    [[sq(0,7),'Q'],[sq(7,7),'K'],[sq(0,0),'q'],[sq(7,0),'k']].forEach(function (pair) {
+      if (m.from === pair[0] || m.to === pair[0]) cast = cast.replace(pair[1], '');
+    });
+    ns.castling = cast;
+    ns.ep = m.double ? sq(fileOf(m.from), (rankOf(m.from) + rankOf(m.to)) / 2) : -1;
+    if (color === 'b') ns.full++;
+    ns.turn = opp(color);
+    return ns;
+  }
+  function legalMoves(st, color) {
+    color = color || st.turn;
+    return pseudoMoves(st, color).filter(function (m) {
+      return !inCheck(applyMove(st, m), color);
+    });
+  }
+  function status(st) {
+    var moves = legalMoves(st, st.turn);
+    var check = inCheck(st, st.turn);
+    if (moves.length === 0) {
+      if (check) return { over: true, result: st.turn === 'w' ? '0-1' : '1-0', reason: 'xeque-mate' };
+      return { over: true, result: '1/2-1/2', reason: 'afogamento (empate)' };
+    }
+    if (st.half >= 100) return { over: true, result: '1/2-1/2', reason: 'regra dos 50 lances' };
+    var pieces = st.board.filter(Boolean);
+    if (pieces.length === 2) return { over: true, result: '1/2-1/2', reason: 'material insuficiente' };
+    if (pieces.length === 3 && pieces.some(function (p) { return 'BbNn'.indexOf(p) >= 0; })) {
+      return { over: true, result: '1/2-1/2', reason: 'material insuficiente' };
+    }
+    return { over: false, check: check };
+  }
+  function moveToUci(m) { return name(m.from) + name(m.to) + (m.promo || ''); }
+  function findMove(st, uci) {
+    var moves = legalMoves(st, st.turn);
+    for (var i = 0; i < moves.length; i++) if (moveToUci(moves[i]) === uci) return moves[i];
+    return null;
+  }
+  function san(st, m) {
+    if (m.castle === 'K') return 'O-O';
+    if (m.castle === 'Q') return 'O-O-O';
+    var p = st.board[m.from], t = p.toUpperCase();
+    var capture = !!st.board[m.to] || m.ep;
+    var s = '';
+    if (t === 'P') {
+      if (capture) s += 'abcdefgh'[fileOf(m.from)] + 'x';
+      s += name(m.to);
+      if (m.promo) s += '=' + m.promo.toUpperCase();
+    } else {
+      s += t;
+      var others = legalMoves(st, st.turn).filter(function (x) {
+        return x.to === m.to && x.from !== m.from && st.board[x.from] === p;
+      });
+      if (others.length) {
+        var sameFile = others.some(function (x) { return fileOf(x.from) === fileOf(m.from); });
+        s += sameFile ? (8 - rankOf(m.from)) : 'abcdefgh'[fileOf(m.from)];
+      }
+      if (capture) s += 'x';
+      s += name(m.to);
+    }
+    var ns = applyMove(st, m);
+    if (inCheck(ns, ns.turn)) s += legalMoves(ns, ns.turn).length === 0 ? '#' : '+';
+    return s;
+  }
+
+  // ---- Robo: minimax com poda alfa-beta ----
+  var VAL = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 20000 };
+  var PST = {
+    P: [0,0,0,0,0,0,0,0,50,50,50,50,50,50,50,50,10,10,20,30,30,20,10,10,5,5,10,25,25,10,5,5,0,0,0,20,20,0,0,0,5,-5,-10,0,0,-10,-5,5,5,10,10,-20,-20,10,10,5,0,0,0,0,0,0,0,0],
+    N: [-50,-40,-30,-30,-30,-30,-40,-50,-40,-20,0,0,0,0,-20,-40,-30,0,10,15,15,10,0,-30,-30,5,15,20,20,15,5,-30,-30,0,15,20,20,15,0,-30,-30,5,10,15,15,10,5,-30,-40,-20,0,5,5,0,-20,-40,-50,-40,-30,-30,-30,-30,-40,-50],
+    B: [-20,-10,-10,-10,-10,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,10,10,5,0,-10,-10,5,5,10,10,5,5,-10,-10,0,10,10,10,10,0,-10,-10,10,10,10,10,10,10,-10,-10,5,0,0,0,0,5,-10,-20,-10,-10,-10,-10,-10,-10,-20],
+    R: [0,0,0,0,0,0,0,0,5,10,10,10,10,10,10,5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,0,0,0,5,5,0,0,0],
+    Q: [-20,-10,-10,-5,-5,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,5,5,5,0,-10,-5,0,5,5,5,5,0,-5,0,0,5,5,5,5,0,-5,-10,5,5,5,5,5,0,-10,-10,0,5,0,0,0,0,-10,-20,-10,-10,-5,-5,-10,-10,-20],
+    K: [-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-20,-30,-30,-40,-40,-30,-30,-20,-10,-20,-20,-20,-20,-20,-20,-10,20,20,0,0,0,0,20,20,20,30,10,0,0,10,30,20]
+  };
+  function evaluate(st) {
+    var score = 0;
+    for (var i = 0; i < 64; i++) {
+      var p = st.board[i];
+      if (!p) continue;
+      var t = p.toUpperCase();
+      var idx = isWhite(p) ? i : sq(fileOf(i), 7 - rankOf(i));
+      var v = VAL[t] + PST[t][idx];
+      score += isWhite(p) ? v : -v;
+    }
+    return score;
+  }
+  function search(st, depth, alpha, beta) {
+    var stt = status(st);
+    if (stt.over) {
+      if (stt.result === '1/2-1/2') return 0;
+      return stt.result === '1-0' ? 100000 + depth : -100000 - depth;
+    }
+    if (depth === 0) return evaluate(st);
+    var moves = legalMoves(st, st.turn);
+    moves.sort(function (a, b) {
+      var ca = st.board[a.to] ? VAL[st.board[a.to].toUpperCase()] : 0;
+      var cb = st.board[b.to] ? VAL[st.board[b.to].toUpperCase()] : 0;
+      return cb - ca;
+    });
+    var i, val;
+    if (st.turn === 'w') {
+      val = -Infinity;
+      for (i = 0; i < moves.length; i++) {
+        val = Math.max(val, search(applyMove(st, moves[i]), depth - 1, alpha, beta));
+        alpha = Math.max(alpha, val);
+        if (beta <= alpha) break;
+      }
+    } else {
+      val = Infinity;
+      for (i = 0; i < moves.length; i++) {
+        val = Math.min(val, search(applyMove(st, moves[i]), depth - 1, alpha, beta));
+        beta = Math.min(beta, val);
+        if (beta <= alpha) break;
+      }
+    }
+    return val;
+  }
+  // nivel: 1 facil, 2 medio, 3 dificil
+  function bestMove(st, nivel) {
+    var moves = legalMoves(st, st.turn);
+    if (!moves.length) return null;
+    if (nivel === 1 && Math.random() < 0.45) {
+      return moves[Math.floor(Math.random() * moves.length)];
+    }
+    var depth = nivel === 1 ? 1 : nivel === 2 ? 2 : 3;
+    var scored = moves.map(function (m) {
+      return { m: m, s: search(applyMove(st, m), depth - 1, -Infinity, Infinity) };
+    });
+    scored.sort(function (a, b) { return st.turn === 'w' ? b.s - a.s : a.s - b.s; });
+    if (nivel === 1) {
+      var top = scored.slice(0, Math.min(6, scored.length));
+      return top[Math.floor(Math.random() * top.length)].m;
+    }
+    if (nivel === 2 && Math.random() < 0.15 && scored.length > 2) return scored[1].m;
+    return scored[0].m;
+  }
+
+  global.Chess = {
+    START: START, parseFEN: parseFEN, toFEN: toFEN, legalMoves: legalMoves,
+    applyMove: applyMove, status: status, inCheck: inCheck, findMove: findMove,
+    moveToUci: moveToUci, san: san, bestMove: bestMove, name: name,
+    fileOf: fileOf, rankOf: rankOf, isWhite: isWhite
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.Chess;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+
+'use strict';
+/* Xadrez do Airton — versão offline: somente contra o robô.
+   Sem login, sem cadastro, sem rede: tudo roda no aparelho. */
+var GLYPH = { K: '\u265A', Q: '\u265B', R: '\u265C', B: '\u265D', N: '\u265E', P: '\u265F' };
+var state = null, hist = [], myColor = 'w', level = 2, over = false;
+var orient = 'w', selected = -1, legalCache = [], pendingPromo = null;
+var resultText = '', botTimer = null;
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function myTurn() { return !over && state && state.turn === myColor; }
+function sqFromName(s) { return (8 - parseInt(s[1], 10)) * 8 + (s.charCodeAt(0) - 97); }
+
+function render() {
+  legalCache = myTurn() ? Chess.legalMoves(state, state.turn) : [];
+  var hints = {};
+  if (selected >= 0) {
+    legalCache.filter(function (m) { return m.from === selected; }).forEach(function (m) {
+      hints[m.to] = state.board[m.to] || m.ep ? 'hint-capture' : 'hint';
+    });
+  }
+  var last = [];
+  if (hist.length) {
+    var uci = hist[hist.length - 1].uci;
+    last = [sqFromName(uci.slice(0, 2)), sqFromName(uci.slice(2, 4))];
+  }
+  var checkSq = -1;
+  if (Chess.inCheck(state, state.turn)) {
+    checkSq = state.board.indexOf(state.turn === 'w' ? 'K' : 'k');
+  }
+  var board = $('board');
+  board.innerHTML = '';
+  var ranks = orient === 'w' ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0];
+  var files = orient === 'w' ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0];
+  ranks.forEach(function (r, ri) {
+    files.forEach(function (f, fi) {
+      var i = r * 8 + f;
+      var div = document.createElement('div');
+      div.className = 'sq ' + ((f + r) % 2 === 0 ? 'light' : 'dark');
+      if (i === selected) div.classList.add('selected');
+      if (last.indexOf(i) >= 0) div.classList.add('lastmove');
+      if (hints[i]) div.classList.add(hints[i]);
+      if (i === checkSq) div.classList.add('check');
+      var p = state.board[i];
+      if (p) {
+        var span = document.createElement('span');
+        span.textContent = GLYPH[p.toUpperCase()] + '\uFE0E';
+        span.className = Chess.isWhite(p) ? 'piece-w' : 'piece-b';
+        div.appendChild(span);
+      }
+      if (fi === 0) {
+        var rc = document.createElement('span');
+        rc.className = 'coord rank'; rc.textContent = 8 - r;
+        div.appendChild(rc);
+      }
+      if (ri === 7) {
+        var fc = document.createElement('span');
+        fc.className = 'coord file'; fc.textContent = 'abcdefgh'[f];
+        div.appendChild(fc);
+      }
+      div.addEventListener('click', function () { onSquare(i); });
+      board.appendChild(div);
+    });
+  });
+  renderStatus();
+  renderMoves();
+}
+
+function renderStatus() {
+  var botName = 'Robô (' + ['fácil', 'médio', 'difícil'][level - 1] + ')';
+  $('player-top').textContent = orient === 'w' ? '\u265F\uFE0E ' + botName : '\u265F\uFE0E Você';
+  $('player-bottom').textContent = orient === 'w' ? '\u265F\uFE0E Você' : '\u265F\uFE0E ' + botName;
+  var stt = Chess.status(state), text;
+  if (over) text = resultText;
+  else {
+    text = myTurn() ? 'Sua vez' : 'Robô pensando…';
+    if (stt.check) text += ' · xeque!';
+  }
+  $('status').textContent = text;
+  $('btn-resign').disabled = over || !hist.length;
+  $('btn-undo').disabled = over || hist.length < 2 || !myTurn();
+}
+
+function renderMoves() {
+  var list = hist.map(function (h) { return h.san; });
+  var html = '';
+  for (var i = 0; i < list.length; i += 2) {
+    html += '<span>' + (i / 2 + 1) + '. ' + esc(list[i]) + (list[i + 1] ? ' ' + esc(list[i + 1]) : '') + '</span>';
+  }
+  $('moves').innerHTML = html || '<span class="muted">Nenhum lance ainda. Toque numa peça sua para começar.</span>';
+  $('moves').scrollTop = $('moves').scrollHeight;
+}
+
+function onSquare(i) {
+  if (!myTurn()) return;
+  if (selected >= 0) {
+    var options = legalCache.filter(function (m) { return m.from === selected && m.to === i; });
+    if (options.length > 1) { pendingPromo = options; showPromo(state.turn); return; }
+    if (options.length === 1) { doMove(options[0]); return; }
+  }
+  var p = state.board[i];
+  if (p && (Chess.isWhite(p) ? 'w' : 'b') === myColor) {
+    selected = i === selected ? -1 : i;
+  } else {
+    selected = -1;
+  }
+  render();
+}
+
+function showPromo(color) {
+  var box = $('promo-pieces');
+  box.innerHTML = '';
+  ['q', 'r', 'b', 'n'].forEach(function (pr) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = GLYPH[pr.toUpperCase()] + '\uFE0E';
+    btn.className = color === 'w' ? 'piece-w' : 'piece-b';
+    btn.setAttribute('aria-label', 'Promover para ' + pr);
+    btn.addEventListener('click', function () {
+      $('promo').classList.add('hidden');
+      var m = pendingPromo.filter(function (x) { return x.promo === pr; })[0];
+      pendingPromo = null;
+      if (m) doMove(m);
+    });
+    box.appendChild(btn);
+  });
+  $('promo').classList.remove('hidden');
+}
+
+function pushMove(m) {
+  var san = Chess.san(state, m);
+  hist.push({ uci: Chess.moveToUci(m), san: san, fen: Chess.toFEN(state) });
+  state = Chess.applyMove(state, m);
+}
+
+function botDelay() {
+  var base = level === 1 ? 1800 : (level === 2 ? 2300 : 3000);
+  var extra = level === 1 ? 1000 : (level === 2 ? 1200 : 1500);
+  return base + Math.floor(Math.random() * extra);
+}
+function scheduleBot() {
+  if (botTimer) clearTimeout(botTimer);
+  render(); // mostra "Robô pensando…" e bloqueia cliques (não é a vez do jogador)
+  botTimer = setTimeout(botPlay, botDelay());
+}
+function doMove(m) {
+  selected = -1;
+  pushMove(m);
+  render();
+  checkEnd();
+  if (!over) scheduleBot();
+}
+
+function checkEnd() {
+  var stt = Chess.status(state);
+  if (stt.over) {
+    over = true;
+    if (stt.result === '1/2-1/2') resultText = 'Empate (' + stt.reason + ')';
+    else {
+      var winner = stt.result === '1-0' ? 'w' : 'b';
+      resultText = (winner === myColor ? 'Você venceu! \uD83C\uDF89' : 'O robô venceu.') + ' (' + stt.reason + ')';
+    }
+    render();
+  }
+}
+
+function botPlay() {
+  if (over || !state || state.turn === myColor) return;
+  var m = Chess.bestMove(state, level);
+  if (!m) { checkEnd(); return; }
+  pushMove(m);
+  render();
+  checkEnd();
+}
+
+function newGame() {
+  if (botTimer) { clearTimeout(botTimer); botTimer = null; }
+  level = parseInt($('bot-level').value, 10);
+  myColor = $('bot-color').value;
+  orient = myColor;
+  state = Chess.parseFEN(Chess.START);
+  hist = [];
+  over = false;
+  resultText = '';
+  selected = -1;
+  pendingPromo = null;
+  $('promo').classList.add('hidden');
+  render();
+  if (myColor === 'b') scheduleBot();
+}
+
+function resign() {
+  if (over) return;
+  over = true;
+  resultText = 'Você desistiu. O robô venceu.';
+  render();
+}
+
+function undo() {
+  // desfaz o lance do robô e o seu, voltando à sua vez
+  if (over || hist.length < 2 || !myTurn()) return;
+  var target = hist[hist.length - 2];
+  state = Chess.parseFEN(target.fen);
+  hist = hist.slice(0, hist.length - 2);
+  selected = -1;
+  render();
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  $('btn-new').addEventListener('click', newGame);
+  $('btn-resign').addEventListener('click', resign);
+  $('btn-undo').addEventListener('click', undo);
+  $('bot-level').addEventListener('change', function () {
+    level = parseInt(this.value, 10);
+    if (!over) render();
+  });
+  $('bot-color').addEventListener('change', newGame);
+  newGame();
+});
+
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var btn = document.getElementById('btn-install');
+  var wrap = document.getElementById('install-wrap');
+  var note = document.getElementById('install-note');
+  var modal = document.getElementById('install-modal');
+  var browserLabel = document.getElementById('install-browser');
+  var steps = document.getElementById('install-steps');
+  var deferredPrompt = null;
+  var ua = navigator.userAgent || '';
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isChromeIOS = /CriOS\//.test(ua);
+  var isEdgeIOS = /EdgiOS\//.test(ua);
+  var isFirefoxIOS = /FxiOS\//.test(ua);
+  var isOperaIOS = /OPiOS\//.test(ua);
+  var isSafariIOS = isIOS && /Safari\//.test(ua) && !isChromeIOS && !isEdgeIOS && !isFirefoxIOS && !isOperaIOS;
+  var isAndroid = /Android/i.test(ua);
+  var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+  function hideInstall() { if (wrap) wrap.classList.add('hidden'); }
+  if (isStandalone) hideInstall();
+
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* o jogo continua funcionando sem o cache */ });
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', function (event) {
+    event.preventDefault();
+    deferredPrompt = event;
+    if (!isStandalone) {
+      wrap.classList.remove('hidden');
+      note.textContent = isAndroid ? 'Toque para instalar na tela inicial do celular.' : 'Toque para instalar neste computador.';
+    }
+  });
+
+  window.addEventListener('appinstalled', function () {
+    deferredPrompt = null;
+    hideInstall();
+  });
+
+  function openTutorial(label, html) {
+    browserLabel.textContent = label;
+    steps.innerHTML = html;
+    modal.classList.remove('hidden');
+    document.getElementById('install-ok').focus();
+  }
+  function closeTutorial() { modal.classList.add('hidden'); btn.focus(); }
+  document.getElementById('install-close').addEventListener('click', closeTutorial);
+  document.getElementById('install-ok').addEventListener('click', closeTutorial);
+  modal.addEventListener('click', function (event) { if (event.target === modal) closeTutorial(); });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !modal.classList.contains('hidden')) closeTutorial();
+  });
+
+  function iosTutorial() {
+    var share = '<span class="share-icon" aria-hidden="true">&#8593;</span>';
+    if (isChromeIOS) {
+      openTutorial('iPhone · Chrome',
+        '<p>No iPhone, a Apple pede que a instalação seja confirmada pelo menu do navegador. É rapidinho:</p>' +
+        '<ol><li>Toque em <strong>Compartilhar</strong> ' + share + ', à direita da barra de endereço do Chrome.</li>' +
+        '<li>Role a lista e toque em <strong>Adicionar à tela inicial</strong>.</li>' +
+        '<li>Confira o nome <strong>Xadrez</strong> e toque em <strong>Adicionar</strong>.</li></ol>' +
+        '<p>Pronto: o ícone do Xadrez ficará na tela inicial do seu iPhone.</p>');
+    } else if (isSafariIOS) {
+      openTutorial('iPhone · Safari',
+        '<p>No iPhone, a Apple pede que a instalação seja confirmada pelo menu do Safari. É rapidinho:</p>' +
+        '<ol><li>Toque em <strong>Compartilhar</strong> ' + share + ' no Safari.</li>' +
+        '<li>Role a lista e toque em <strong>Adicionar à Tela de Início</strong>.</li>' +
+        '<li>Se aparecer, ative <strong>Abrir como App da Web</strong>.</li>' +
+        '<li>Confira o nome <strong>Xadrez</strong> e toque em <strong>Adicionar</strong>.</li></ol>' +
+        '<p>Pronto: o ícone do Xadrez ficará na tela inicial do seu iPhone.</p>');
+    } else {
+      var name = isEdgeIOS ? 'Edge' : (isFirefoxIOS ? 'Firefox' : (isOperaIOS ? 'Opera' : 'navegador'));
+      openTutorial('iPhone · ' + name,
+        '<p>No iPhone, a instalação é confirmada pelo menu do navegador:</p>' +
+        '<ol><li>Toque em <strong>Compartilhar</strong> ' + share + '.</li>' +
+        '<li>Role a lista e toque em <strong>Adicionar à Tela de Início</strong>.</li>' +
+        '<li>Confira o nome <strong>Xadrez</strong> e toque em <strong>Adicionar</strong>.</li></ol>' +
+        '<p>Se essa opção não aparecer neste navegador, abra o endereço no <strong>Safari</strong> ou no <strong>Chrome</strong> e toque novamente em Instalar.</p>');
+    }
+  }
+
+  function fallbackTutorial() {
+    if (isAndroid) {
+      openTutorial('Android',
+        '<p>Se a janela de instalação não abrir automaticamente, use o menu do navegador:</p>' +
+        '<ol><li>Toque no menu <strong>&#8942;</strong> do Chrome ou Edge.</li>' +
+        '<li>Toque em <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.</li>' +
+        '<li>Confirme em <strong>Instalar</strong> ou <strong>Adicionar</strong>.</li></ol>');
+    } else if (/Macintosh|Mac OS X/.test(ua) && /Safari\//.test(ua) && !/Chrome\//.test(ua)) {
+      openTutorial('Mac · Safari',
+        '<ol><li>No menu <strong>Arquivo</strong> do Safari, escolha <strong>Adicionar ao Dock</strong>.</li>' +
+        '<li>Confira o nome <strong>Xadrez</strong> e confirme.</li></ol>');
+    } else {
+      openTutorial('Computador',
+        '<p>Use o <strong>Chrome</strong> ou o <strong>Edge</strong> para instalar:</p>' +
+        '<ol><li>Clique no ícone de instalação na barra de endereço, ou abra o menu do navegador.</li>' +
+        '<li>Escolha <strong>Instalar Xadrez Cavalcante</strong>.</li>' +
+        '<li>Confirme em <strong>Instalar</strong>.</li></ol>');
+    }
+  }
+
+  btn.addEventListener('click', function () {
+    if (isIOS) { iosTutorial(); return; }
+    if (!deferredPrompt) { fallbackTutorial(); return; }
+    var promptEvent = deferredPrompt;
+    deferredPrompt = null;
+    promptEvent.prompt();
+    promptEvent.userChoice.then(function (choice) {
+      if (choice && choice.outcome === 'accepted') hideInstall();
+    }).catch(function () { fallbackTutorial(); });
+  });
+
+  if (isIOS) note.textContent = 'Toque para ver como colocar o Xadrez na tela inicial.';
+  else if (isAndroid) note.textContent = 'Toque para instalar na tela inicial do celular.';
+  else note.textContent = 'Toque para instalar neste computador.';
+})();
+</script>
+
+</body>
+</html>
